@@ -676,30 +676,102 @@ function bbLegs(g) {
       if (!(m > 0)) return;
       const ok = LADDER[k].filter(n => n >= m * BB_FLOOR[k]), line = ok.filter(n => overP(k, m, n) >= BB_MIN).pop() ?? ok.filter(n => overP(k, m, n) >= BB_FILL).pop();
       if (line == null || overP(k, m, line) > BB_MAX) return;
-      legs.push({ who: p.n, p: overP(k, m, line), bet: `${p.n} ${BB_LABEL[k](line)}`, sub: `${at} · proj ${f1(m)}${bbHit(p, k, line) ? ' · ' + bbHit(p, k, line) : ''}`, inj: p.inj ? injTag(p) : '' });
+      legs.push({ who: p.n, k, t: p.t, pos: p.pos, line, p: overP(k, m, line), bet: `${p.n} ${BB_LABEL[k](line)}`, sub: `${at} · proj ${f1(m)}${bbHit(p, k, line) ? ' · ' + bbHit(p, k, line) : ''}`, inj: p.inj ? injTag(p) : '' });
     });
-    if (roles.td(p) && pr.tdP >= BB_FILL && pr.tdP <= BB_MAX) legs.push({ who: p.n, p: pr.tdP, bet: `${p.n} anytime TD`, sub: `${at} · ${(p.rTD || 0) + (p.recTD || 0)} TDs in ${p.gp}`, inj: p.inj ? injTag(p) : '' });
+    if (roles.td(p) && pr.tdP >= BB_FILL && pr.tdP <= BB_MAX) legs.push({ who: p.n, k: 'td', t: p.t, pos: p.pos, line: 1, p: pr.tdP, bet: `${p.n} anytime TD`, sub: `${at} · ${(p.rTD || 0) + (p.recTD || 0)} TDs in ${p.gp}`, inj: p.inj ? injTag(p) : '' });
   });
   if (g.odds) {
     const m = gameModel(g), pH = Phi(m.margin / 13.5), pO = Phi((m.total - g.odds.tot) / 10), win = pH >= .5 ? g.h : g.a;
-    legs.push({ who: 'win', p: Math.max(pH, 1 - pH), bet: `${win} to win`, sub: `Bookies ${Math.round(g.odds.ml[win] * 100)}%` });
-    legs.push({ who: 'total', p: Math.max(pO, 1 - pO), bet: `${pO >= .5 ? 'Over' : 'Under'} ${g.odds.tot} points`, sub: `Stats say ${Math.round(m.total)} total` });
+    legs.push({ who: 'win', k: 'win', t: win, p: Math.max(pH, 1 - pH), bet: `${win} to win`, sub: `Bookies ${Math.round(g.odds.ml[win] * 100)}%` });
+    legs.push({ who: 'total', k: 'tot', over: pO >= .5, p: Math.max(pO, 1 - pO), bet: `${pO >= .5 ? 'Over' : 'Under'} ${g.odds.tot} points`, sub: `Stats say ${Math.round(m.total)} total` });
   }
   const seen = new Set();
-  return legs.filter(l => l.p >= BB_FILL && l.p <= BB_MAX).sort((a, b) => b.p - a.p).filter(l => !seen.has(l.who) && seen.add(l.who)).slice(0, 3);
+  const cand = legs.filter(l => l.p >= BB_FILL && l.p <= BB_MAX).sort((a, b) => b.p - a.p).filter(l => !seen.has(l.who) && seen.add(l.who)).slice(0, 8);
+  if (cand.length <= 3) return { legs: cand, all: bbJoint(cand), ind: cand.reduce((a, l) => a * l.p, 1) };
+  let best = null;   // the trio most likely to land together, allowing for how the legs move together
+  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) for (let k = j + 1; k < cand.length; k++) {
+    const trio = [cand[i], cand[j], cand[k]], all = bbJoint(trio);
+    if (!best || all > best.all + 1e-9) best = { legs: trio, all, ind: trio.reduce((a, l) => a * l.p, 1) };
+  }
+  best.legs.sort((a, b) => b.p - a.p);
+  return best;
+}
+/* How two legs in the same game move together (rough correlations from how games play out):
+   a QB's yards go with his receivers', two backs on one team split carries, the winning side runs more late,
+   the trailing side throws more, and an over goes with yards and TDs on both sides. */
+function bbRho(a, b) {
+  if (b.k === 'tot' || b.k === 'win') [a, b] = [b, a];
+  const pass = k => k === 'py' || k === 'ptd', recv = k => k === 'ny' || k === 'rec', rush = k => k === 'ry', tdRB = l => l.k === 'td' && l.pos === 'RB';
+  if (a.k === 'tot') { if (b.k === 'tot' || b.k === 'win') return 0; const s = a.over ? 1 : -1;
+    return s * (pass(b.k) ? .35 : recv(b.k) || b.k === 'td' ? .2 : rush(b.k) ? .1 : 0); }
+  if (a.k === 'win') { if (b.k === 'win') return 0; const own = b.t === a.t;
+    if (rush(b.k) || tdRB(b)) return own ? .25 : -.2;
+    if (pass(b.k)) return own ? -.05 : .15;
+    if (recv(b.k)) return own ? 0 : .1;
+    if (b.k === 'td') return own ? .1 : -.05;
+    return 0; }
+  if (a.t === b.t) {
+    if ((pass(a.k) && recv(b.k)) || (pass(b.k) && recv(a.k))) return .4;
+    if ((a.k === 'ptd' && b.k === 'td' && b.pos !== 'RB') || (b.k === 'ptd' && a.k === 'td' && a.pos !== 'RB')) return .45;
+    if ((pass(a.k) && b.k === 'td') || (pass(b.k) && a.k === 'td')) return .2;
+    if ((rush(a.k) || tdRB(a)) && (rush(b.k) || tdRB(b))) return -.25;
+    if ((rush(a.k) && pass(b.k)) || (rush(b.k) && pass(a.k))) return -.1;
+    return 0;
+  }
+  if (pass(a.k) && pass(b.k)) return .2;
+  if ((pass(a.k) && recv(b.k)) || (pass(b.k) && recv(a.k))) return .15;
+  if (recv(a.k) && recv(b.k)) return .1;
+  return 0;
+}
+// chance every leg lands, from a fixed set of simulated games (Gaussian copula; same draws every time so results don't jump)
+const BB_N = 6000, BB_Z = (() => { let s = 20261213; const r = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const z = new Float64Array(BB_N * 3); for (let i = 0; i < z.length; i += 2) { const u = r() || 1e-12, v = r(), m = Math.sqrt(-2 * Math.log(u)); z[i] = m * Math.cos(2 * Math.PI * v); if (i + 1 < z.length) z[i + 1] = m * Math.sin(2 * Math.PI * v); } return z; })();
+const PhiInv = p => { let lo = -8, hi = 8; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; Phi(m) < p ? lo = m : hi = m; } return (lo + hi) / 2; };
+function bbJoint(legs) {
+  const n = legs.length; if (!n) return 0; if (n === 1) return legs[0].p;
+  let r = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) r[i][j] = r[j][i] = bbRho(legs[i], legs[j]);
+  for (let shrink = 1; ; shrink *= .5) {   // Cholesky; shrink the correlations if they don't fit together
+    const c = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let ok = true;
+    for (let i = 0; i < n && ok; i++) for (let j = 0; j <= i; j++) {
+      let s = (i === j ? 1 : r[i][j] * shrink); for (let k = 0; k < j; k++) s -= c[i][k] * c[j][k];
+      if (i === j) { if (s <= 1e-6) { ok = false; break; } c[i][i] = Math.sqrt(s); } else c[i][j] = s / c[j][j];
+    }
+    if (!ok) continue;
+    const th = legs.map(l => PhiInv(l.p)); let hit = 0;
+    for (let d = 0; d < BB_N; d++) { let all = true;
+      for (let i = 0; i < n && all; i++) { let x = 0; for (let k = 0; k <= i; k++) x += c[i][k] * BB_Z[d * 3 + k]; if (x >= th[i]) all = false; }
+      if (all) hit++; }
+    return hit / BB_N;
+  }
 }
 function bbView() {
   const cards = D.games.map(g => {
-    const legs = bbLegs(g);
+    const { legs, all, ind } = bbLegs(g);
     if (!legs.length) return '';
-    const all = legs.reduce((a, l) => a * l.p, 1);
     return `<div class="card" style="margin-top:12px"><div class="gtitle"><b>${g.a} @ ${g.h}</b> <i>${g.k}${g.note ? ' · ' + g.note : ''}</i></div>
       ${legs.map((l, i) => `<div class="pickrow" style="cursor:default"><span class="rk">${i + 1}</span><div><div class="who">${l.bet}</div><div class="gsub">${l.sub}</div>${l.inj ? `<div style="margin-top:4px">${l.inj}</div>` : ''}</div>
         <div class="pct">${Math.round(l.p * 100)}%<small>fair ${f1(1 / l.p)}</small></div></div>`).join('')}
-      <div class="gsub" style="border-top:1px solid var(--line);padding-top:8px">All ${legs.length} land: <b style="color:var(--ink)">${Math.round(all * 100)}%</b> · fair odds about ${f1(1 / all)}</div></div>`;
+      <div class="gsub" style="border-top:1px solid var(--line);padding-top:8px">All ${legs.length} land: <b style="color:var(--ink)">${Math.round(all * 100)}%</b> · fair odds about ${f1(1 / all)}${Math.abs(all - ind) >= .015 ? ` <span title="Multiplying the legs as if unrelated would say ${Math.round(ind * 100)}%">(${all > ind ? 'legs help each other' : 'legs pull against each other'}; ${Math.round(ind * 100)}% if unrelated)</span>` : ''}</div></div>`;
   }).join('');
-  $('#match-out').innerHTML = cards + `<p class="note">The three likeliest bet builder legs in each game, from every market: anytime TD, passing yards and TDs, rushing yards, receiving yards, receptions, to win and the points total. These are safe legs (roughly 80-96%, fair odds about 1.05-1.25) for stacking two or three games into one builder. Player lines are the common bookie milestones (25+, 50+ yards, 4+ catches, 1+ passing TD and so on): each player gets the highest one he clears at least 80% of the time (75% if a game is short of legs), and a line can't be far below his projection, so nothing daft like 1+ catch for a team's top receiver. Only one leg per player is used. "Hit in" counts his logged games (weeks ${D.logWeeks.join(', ')}). The combined chance multiplies the legs together; legs in the same game often move together, so bookies may price the builder a little shorter. Compare the fair odds with your bookie's price. A guide, not a guarantee.</p>`;
+  $('#match-out').innerHTML = cards + `<p class="note">The three likeliest bet builder legs in each game, from every market: anytime TD, passing yards and TDs, rushing yards, receiving yards, receptions, to win and the points total. These are safe legs (roughly 80-96%, fair odds about 1.05-1.25) for stacking two or three games into one builder. Player lines are the common bookie milestones (25+, 50+ yards, 4+ catches, 1+ passing TD and so on): each player gets the highest one he clears at least 80% of the time (75% if a game is short of legs), and a line can't be far below his projection, so nothing daft like 1+ catch for a team's top receiver. Only one leg per player is used. "Hit in" counts his logged games (weeks ${D.logWeeks.join(', ')}). The combined chance allows for how legs in the same game move together (a QB's yards go with his receivers', two backs on one team split carries, the winning side runs more late, an over goes with yards on both sides), and the three legs are picked as the trio most likely to land together, not just the three highest. Bookies add a bigger margin to bet builders than to single bets, so their price will usually be shorter than these fair odds; only take it if it's close. A guide, not a guarantee.</p>`;
 }
+/* Read-only snapshot of this week's predictions, saved by the weekly refresh so picks can be graded later
+   against what happened (how often 80% legs really land, and so on). Not used by the page itself. */
+window.__predictions = () => ({
+  build: D.build, week: D.week,
+  games: D.games.filter(g => g.odds).map(g => {
+    const m = gameModel(g), o = g.odds, pH = Phi(m.margin / 13.5), pCov = Phi((m.margin - m.mLine) / 13.5), pO = Phi((m.total - o.tot) / 10);
+    return { a: g.a, h: g.h, k: g.k, fav: o.fav, sp: o.sp, tot: o.tot, bookH: o.ml[g.h], pHomeWin: pH, pHomeCover: pCov, pOver: pO };
+  }),
+  players: P.filter(p => opp[p.t] && !(p.inj && p.inj[0] === 'O')).map(p => {
+    const r = proj(p, opp[p.t].o, true);
+    return { n: p.n, t: p.t, pos: p.pos, o: opp[p.t].o, inj: p.inj ? p.inj[0] : null, td: roles.td(p) ? r.tdP : null,
+      py: r.passYds ?? null, ry: r.rushYds ?? null, ny: r.recYds ?? null, rec: r.rec ?? null };
+  }),
+  bb: D.games.map(g => { const b = bbLegs(g); return { a: g.a, h: g.h, all: b.all, ind: b.ind,
+    legs: b.legs.map(l => ({ bet: l.bet, k: l.k, who: l.who, t: l.t, line: l.line ?? null, over: l.over ?? null, p: l.p })) }; })
+});
 let topK = 'td';
 function topView() {
   let rows, help;
