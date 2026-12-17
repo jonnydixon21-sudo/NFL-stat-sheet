@@ -1,4 +1,163 @@
 {
- "weeks": [],
- "markets": {}
+ "weeks": [
+  14
+ ],
+ "markets": {
+  "spread": {
+   "n": 14,
+   "predicted": 0.537,
+   "actual": 0.357,
+   "brier": 0.26,
+   "buckets": [
+    {
+     "range": "50-60%",
+     "n": 12,
+     "predicted": 0.525,
+     "actual": 0.417
+    },
+    {
+     "range": "60-70%",
+     "n": 2,
+     "predicted": 0.611,
+     "actual": 0.0
+    }
+   ]
+  },
+  "total": {
+   "n": 14,
+   "predicted": 0.557,
+   "actual": 0.571,
+   "brier": 0.244,
+   "buckets": [
+    {
+     "range": "50-60%",
+     "n": 12,
+     "predicted": 0.544,
+     "actual": 0.583
+    },
+    {
+     "range": "60-70%",
+     "n": 2,
+     "predicted": 0.64,
+     "actual": 0.5
+    }
+   ]
+  },
+  "win": {
+   "n": 14,
+   "predicted": 0.665,
+   "actual": 0.714,
+   "brier": 0.186,
+   "buckets": [
+    {
+     "range": "50-60%",
+     "n": 4,
+     "predicted": 0.567,
+     "actual": 0.25
+    },
+    {
+     "range": "60-70%",
+     "n": 7,
+     "predicted": 0.653,
+     "actual": 0.857
+    },
+    {
+     "range": "70-80%",
+     "n": 1,
+     "predicted": 0.73,
+     "actual": 1.0
+    },
+    {
+     "range": "80-90%",
+     "n": 2,
+     "predicted": 0.865,
+     "actual": 1.0
+    }
+   ]
+  },
+  "td": {
+   "n": 96,
+   "predicted": 0.282,
+   "actual": 0.354,
+   "brier": 0.229,
+   "buckets": [
+    {
+     "range": "0-20%",
+     "n": 36,
+     "predicted": 0.133,
+     "actual": 0.222
+    },
+    {
+     "range": "20-35%",
+     "n": 36,
+     "predicted": 0.28,
+     "actual": 0.417
+    },
+    {
+     "range": "35-50%",
+     "n": 14,
+     "predicted": 0.432,
+     "actual": 0.429
+    },
+    {
+     "range": "50-65%",
+     "n": 8,
+     "predicted": 0.571,
+     "actual": 0.5
+    },
+    {
+     "range": "65-100%",
+     "n": 2,
+     "predicted": 0.777,
+     "actual": 0.5
+    }
+   ]
+  },
+  "bb leg": {
+   "n": 37,
+   "predicted": 0.86,
+   "actual": 0.865,
+   "brier": 0.118,
+   "buckets": [
+    {
+     "range": "80-90%",
+     "n": 35,
+     "predicted": 0.858,
+     "actual": 0.886
+    },
+    {
+     "range": "90-100%",
+     "n": 2,
+     "predicted": 0.903,
+     "actual": 0.5
+    }
+   ]
+  },
+  "bb all 3": {
+   "n": 9,
+   "predicted": 0.656,
+   "actual": 0.667,
+   "brier": 0.207,
+   "buckets": [
+    {
+     "range": "50-60%",
+     "n": 1,
+     "predicted": 0.59,
+     "actual": 1.0
+    },
+    {
+     "range": "60-70%",
+     "n": 7,
+     "predicted": 0.657,
+     "actual": 0.571
+    },
+    {
+     "range": "70-80%",
+     "n": 1,
+     "predicted": 0.718,
+     "actual": 1.0
+    }
+   ]
+  }
+ }
 }
