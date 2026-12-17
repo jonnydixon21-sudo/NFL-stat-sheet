@@ -17,7 +17,7 @@ TD and player legs can't be graded. They're kept apart from the real weekly snap
 Weeks 11-14 back-test: spread 22/56 covered (39%) v about 54% said; over/under 63% v 57%; to win 70% v 68%;
 anytime TD 27% v 27% (weeks 11, 13, 14); bet builder legs 74% v 74%; trios 41% v 41% (22 trios).
 
-`spread_test.py` compares simple spread methods on the same weeks (run from the repo root). None beat a coin flip
+`spread_test.py` compares simple spread methods on every Thursday page from Week 11 on, so it grows each week (run from the repo root). None beat a coin flip
 reliably: point differential 41%, only big gaps 52% (23 picks), underdogs 48%, favourites 52%; home sides 62% is
 very likely noise. So the app now shrinks spread chances to within a few points of 50% (`SPREAD_K`) and leaves spreads
 out of the Top 5 until the real record shows an edge.
